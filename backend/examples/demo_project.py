@@ -2,7 +2,7 @@
 
 from pydantic import ValidationError
 
-from project import Project
+from backend.app.project import Project
 
 
 demo_project = Project(

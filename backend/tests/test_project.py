@@ -4,7 +4,7 @@ import unittest
 
 from pydantic import ValidationError
 
-from project import Project
+from backend.app.project import Project
 
 
 def fictional_project_data():
