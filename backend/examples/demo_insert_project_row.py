@@ -1,9 +1,11 @@
+import json
 import sqlite3
 from contextlib import closing
-from datetime import UTC, datetime
 
 from backend.app.paths import PROJECT_ROOT
 from backend.app.project import Project
+from backend.app.project_history import build_creation_changes
+from backend.app.project_store import _insert_project
 
 
 def main() -> None:
@@ -16,7 +18,6 @@ def main() -> None:
         contributions=["Designed the reading list.", "Added a search feature."],
         tech_stack=["SQLite", "Python", "SQLite"],
     )
-    timestamp = datetime.now(UTC).isoformat(timespec="seconds")
     schema = (PROJECT_ROOT / "backend" / "app" / "schema.sql").read_text(
         encoding="utf-8"
     )
@@ -24,49 +25,25 @@ def main() -> None:
     with closing(sqlite3.connect(":memory:")) as connection:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.executescript(schema)
-        cursor = connection.execute(
+
+        try:
+            _insert_project(connection, project, "invalid JSON")
+        except sqlite3.IntegrityError as error:
+            print("Expected history write failure:", error)
+        else:
+            raise AssertionError("Expected SQLite to reject the invalid history JSON.")
+
+        counts = connection.execute(
             """
-            INSERT INTO projects (
-                name, project_type, organization, start_date, end_date,
-                is_ongoing, description, created_at, updated_at
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                project.name,
-                project.project_type.value,
-                project.organization,
-                project.start_date,
-                project.end_date,
-                int(project.is_ongoing),
-                project.description,
-                timestamp,
-                timestamp,
-            ),
-        )
-        project_id = cursor.lastrowid
-        contribution_rows = [
-            (project_id, position, contribution)
-            for position, contribution in enumerate(project.contributions, start=1)
-        ]
-        technology_rows = [
-            (project_id, position, technology)
-            for position, technology in enumerate(project.tech_stack, start=1)
-        ]
-        connection.executemany(
+            SELECT (SELECT COUNT(*) FROM projects),
+                   (SELECT COUNT(*) FROM project_contributions),
+                   (SELECT COUNT(*) FROM project_technologies),
+                   (SELECT COUNT(*) FROM project_history)
             """
-            INSERT INTO project_contributions (project_id, position, contribution)
-            VALUES (?, ?, ?)
-            """,
-            contribution_rows,
-        )
-        connection.executemany(
-            """
-            INSERT INTO project_technologies (project_id, position, technology)
-            VALUES (?, ?, ?)
-            """,
-            technology_rows,
-        )
+        ).fetchone()
+        print("Row counts after rollback (project, contributions, technologies, history):", counts)
+
+        project_id = _insert_project(connection, project, build_creation_changes(project))
 
         row = connection.execute(
             """
@@ -86,6 +63,16 @@ def main() -> None:
             """,
             (project_id,),
         ).fetchall())
+        history = connection.execute(
+            """
+            SELECT project_id, operation, source_type, operated_at, changes
+            FROM project_history
+            WHERE project_id = ?
+            """,
+            (project_id,),
+        ).fetchone()
+        print("History event:", history[:4])
+        print("History technology change:", json.loads(history[4])["tech_stack"])
         print("Technologies:", connection.execute(
             """
             SELECT position, technology FROM project_technologies

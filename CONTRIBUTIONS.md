@@ -178,3 +178,25 @@ The complete background management application, API, frontend, AI import, and at
 - **User participation:** Asked to continue the guided exercise. The mapping follows the user's earlier choice of ordered child tables.
 - **AI implementation:** Extended [demo_insert_project_row.py](backend/examples/demo_insert_project_row.py) to bind the generated project ID and one-based positions in both child-table inserts.
 - **Verified result:** The agent ran the module and checked the parent lookup, both lists in original order, and duplicate technology text at separate positions. The exercise ran in memory. User review is pending.
+
+## 2026-12-06
+
+### Guided project and history transaction (P2.21)
+
+- **User participation:** Asked to continue the guided storage work. The exercise uses the ordered child tables and JSON history representation the user previously chose.
+- **AI implementation:** Extended [demo_insert_project_row.py](backend/examples/demo_insert_project_row.py) with a history insert in the same transaction as the three fact tables and a deliberate JSON constraint failure.
+- **Verified result:** The agent ran the demo and checked that the failure left all four tables empty. A retry committed the matching project ID, timestamp, and nine history field values. User review is pending.
+
+## 2026-12-08
+
+### Confirmed manual project creation (P2.22)
+
+- **User participation.** Asked to advance the project. The implementation follows the confirmation, ordered list, and JSON history decisions established in the guided work.
+- **AI implementation.** Added [project_store.py](backend/app/project_store.py) and moved the shared transaction there. The application entry point validates explicitly confirmed data and generates history before writing.
+- **Verification.** The agent used fictional data in a temporary database to check reopened readback, rejected requests, and rollback when writing history failed. The existing model tests and transaction demo passed. User review is pending.
+
+### Querying a project's saved history (H1)
+
+- **User participation.** Asked to advance the guided project after discussing validation and database selection.
+- **AI implementation.** Added a read-only history query to [project_history.py](backend/app/project_history.py), ordered by event ID and returning decoded before/after values and source metadata.
+- **Verification.** The agent checked filtering, ordering, decoded values, source metadata, a history fixture with no current project row, empty lookup, and missing-file behavior using a temporary database. The existing nine model tests passed. User review is pending.
