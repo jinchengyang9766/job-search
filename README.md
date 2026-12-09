@@ -1,9 +1,10 @@
 # Job Search Agent
 
 A local, single-user personal background management project developed through
-guided implementation. The Project validation model and SQLite learning examples
-are implemented; the application storage layer, API, frontend, and AI features
-remain planned work. See [PLAN.md](PLAN.md) for verified progress and
+guided implementation. The backend includes Project validation, confirmed manual
+project storage, history lookup, and HTTP endpoints for health, project
+creation, retrieval by ID, and listing.
+See [PLAN.md](PLAN.md) for verified progress and
 [CONTRIBUTIONS.md](CONTRIBUTIONS.md) for dated personal contributions.
 
 ## Layout
@@ -11,9 +12,14 @@ remain planned work. See [PLAN.md](PLAN.md) for verified progress and
 ```text
 backend/
   app/
+    main.py             FastAPI app with health, creation, and retrieval routes
     project.py          Project input model and validation
+    project_store.py    Save confirmed projects and retrieve complete projects
+    project_history.py  Encode creation changes and query saved history
+    schema.sql          Define the SQLite project and history tables
     paths.py            Project-root and learning-database paths
   tests/
+    test_api.py         Health, project creation, and retrieval API checks
     test_project.py     Project acceptance checks
   examples/
     demo_project.py     Fictional in-memory model examples
@@ -23,6 +29,7 @@ backend/
     demo_read_project.py  Call the query from another module
     add_description.py  Add the practice description column if absent
   requirements.txt      Direct backend dependency specification
+  requirements-test.txt Backend and test dependencies
 data/                   Retained local data; ignored by Git
 AGENTS.md               Collaboration and teaching instructions
 PLAN.md                 Project scope, verified progress, and next step
@@ -37,15 +44,50 @@ Dependencies were not installed or changed during directory organization.
 Working directory: `E:\桌面\job-search`. Use the existing virtual environment and
 module names so package imports resolve consistently:
 
+Start the development server in PowerShell:
+
 ```powershell
-.\.venv\Scripts\python.exe -B -m unittest -v backend.tests.test_project
+.\.venv\Scripts\python.exe -B -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+From a second PowerShell window, run:
+
+```powershell
+(Invoke-WebRequest -Uri 'http://127.0.0.1:8000/health').Content
+```
+
+The expected response is HTTP 200 with `{"status":"ok"}`. Press Ctrl+C in the
+server window to stop it.
+
+Run the model and API tests with the test dependencies available:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest -v
+```
+
+The `POST /projects` request contains `confirmed` and `project` keys. Set
+`confirmed` to the JSON boolean `true` after reviewing the project. The
+`project` value contains the Project model fields. A successful save returns
+HTTP 201 and `{"project_id": 1}` for the first project in an empty database.
+The API tests send fictional projects to a temporary database.
+
+`GET /projects/{project_id}` returns HTTP 200 with the project's fields,
+ordered contributions and technologies, project ID, and timestamps. An unknown
+ID returns HTTP 404 with `{"detail":"Project not found."}`.
+
+`GET /projects` returns HTTP 200 and a JSON array of stored projects in
+ascending project ID order. Each item has the same fields as the single-project
+response. An empty database returns `[]`.
+
+Run the SQLite learning examples with:
+
+```powershell
 .\.venv\Scripts\python.exe -B -m backend.examples.read_sqlite
 .\.venv\Scripts\python.exe -B -m backend.examples.demo_read_project
 .\.venv\Scripts\python.exe -B -m backend.examples.add_description
 ```
 
-The test command checks the nine Project validation groups. The query examples
-read the saved fictional project. The column-addition example prints all three
+The query examples read the saved fictional project. The column-addition example prints all three
 practice columns and skips adding the column when it already exists.
 
 The in-memory model demonstration is available with

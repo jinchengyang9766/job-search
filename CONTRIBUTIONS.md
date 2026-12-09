@@ -200,3 +200,28 @@ The complete background management application, API, frontend, AI import, and at
 - **User participation.** Asked to advance the guided project after discussing validation and database selection.
 - **AI implementation.** Added a read-only history query to [project_history.py](backend/app/project_history.py), ordered by event ID and returning decoded before/after values and source metadata.
 - **Verification.** The agent checked filtering, ordering, decoded values, source metadata, a history fixture with no current project row, empty lookup, and missing-file behavior using a temporary database. The existing nine model tests passed. User review is pending.
+
+### Minimal FastAPI health endpoint (P3)
+
+- **User participation.** Asked to continue the guided backend implementation after H1.
+- **AI implementation.** Added GET /health in [main.py](backend/app/main.py), pinned the preinstalled FastAPI and Uvicorn versions, and documented the local commands.
+- **Agent verification.** The agent started Uvicorn on loopback, observed HTTP 200 with the expected JSON, stopped the verification server, and ran all nine existing model tests.
+- **Review follow-up.** The user shared Claude's review and its independent loopback check. The agent corrected the layout documentation and recorded the health regression check for P4. The user later reported that their own run succeeded.
+
+### Confirmed project creation endpoint (P4)
+
+- **User participation.** Reported a successful P3 run and asked to continue.
+- **AI implementation.** Added POST /projects and the API regression tests, including GET /health. The endpoint reuses the confirmed project storage operation.
+- **Verification.** The agent ran all 13 tests successfully. The API tests checked HTTP status codes and persisted rows using temporary SQLite files, including a forced history-write failure. User review is pending.
+
+### Retrieve a project by ID (P5)
+
+- **User participation.** Asked to continue from P4. The readback follows the earlier ordered child-table design.
+- **AI implementation.** Added the retrieval route, a stored-project response model, and a read-only lookup of the parent row and both ordered lists.
+- **Verification.** The agent ran all 15 tests successfully. Temporary database tests checked exact field readback, order and duplicates, metadata, and the missing-ID response. User review is pending.
+
+### List stored projects (P6)
+
+- **User participation.** Asked to continue the guided implementation. The listing uses the ordered child tables the user chose in P2.12.
+- **AI implementation.** Added GET /projects, grouped ordered child rows by project ID in the storage layer, and documented the response.
+- **Verification.** The agent ran all 17 tests successfully. Temporary database tests checked the empty array and verified that two stored projects returned in ID order with their own ordered contributions and technologies. User review is pending.

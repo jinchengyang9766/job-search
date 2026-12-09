@@ -1,10 +1,114 @@
 import sqlite3
+from collections import defaultdict
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.app.project import Project
 from backend.app.project_history import build_creation_changes
+
+
+class StoredProject(Project):
+    project_id: int
+    created_at: str
+    updated_at: str
+
+
+def get_project(project_id: int, *, database_path: Path) -> StoredProject | None:
+    """Read one project and its ordered lists from a single SQLite snapshot."""
+    database_uri = database_path.resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(database_uri, uri=True)) as connection, connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("BEGIN")
+        project = connection.execute(
+            """
+            SELECT id AS project_id, name, project_type, organization,
+                   start_date, end_date, is_ongoing, description,
+                   created_at, updated_at
+            FROM projects
+            WHERE id = ?
+            """,
+            (project_id,),
+        ).fetchone()
+        if project is None:
+            return None
+
+        contributions = connection.execute(
+            """
+            SELECT contribution FROM project_contributions
+            WHERE project_id = ? ORDER BY position
+            """,
+            (project_id,),
+        ).fetchall()
+        technologies = connection.execute(
+            """
+            SELECT technology FROM project_technologies
+            WHERE project_id = ? ORDER BY position
+            """,
+            (project_id,),
+        ).fetchall()
+
+    return _build_stored_project(
+        project,
+        [row["contribution"] for row in contributions],
+        [row["technology"] for row in technologies],
+    )
+
+
+def list_projects(*, database_path: Path) -> list[StoredProject]:
+    """Read all projects and their ordered lists from one database snapshot."""
+    database_uri = database_path.resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(database_uri, uri=True)) as connection, connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("BEGIN")
+        projects = connection.execute(
+            """
+            SELECT id AS project_id, name, project_type, organization,
+                   start_date, end_date, is_ongoing, description,
+                   created_at, updated_at
+            FROM projects
+            ORDER BY id
+            """
+        ).fetchall()
+        if not projects:
+            return []
+
+        contributions_by_project: dict[int, list[str]] = defaultdict(list)
+        for row in connection.execute(
+            """
+            SELECT project_id, contribution FROM project_contributions
+            ORDER BY project_id, position
+            """
+        ):
+            contributions_by_project[row["project_id"]].append(row["contribution"])
+
+        technologies_by_project: dict[int, list[str]] = defaultdict(list)
+        for row in connection.execute(
+            """
+            SELECT project_id, technology FROM project_technologies
+            ORDER BY project_id, position
+            """
+        ):
+            technologies_by_project[row["project_id"]].append(row["technology"])
+
+    return [
+        _build_stored_project(
+            project,
+            contributions_by_project[project["project_id"]],
+            technologies_by_project[project["project_id"]],
+        )
+        for project in projects
+    ]
+
+
+def _build_stored_project(
+    project: sqlite3.Row, contributions: list[str], technologies: list[str]
+) -> StoredProject:
+    data = dict(project)
+    data["is_ongoing"] = bool(project["is_ongoing"])
+    data["contributions"] = contributions
+    data["tech_stack"] = technologies
+    return StoredProject.model_validate(data)
 
 
 def create_manual_project(
