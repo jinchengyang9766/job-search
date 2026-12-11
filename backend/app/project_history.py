@@ -16,6 +16,22 @@ def build_creation_changes(project: Project) -> str:
     return json.dumps(changes, ensure_ascii=False)
 
 
+def build_update_changes(
+    before: Project, after: Project
+) -> dict[str, dict[str, object]]:
+    """Return the before and after values of changed project fields."""
+    before_values = before.model_dump(mode="json")
+    after_values = after.model_dump(mode="json")
+
+    changes: dict[str, dict[str, object]] = {}
+    for field in Project.model_fields:
+        old_value = before_values[field]
+        new_value = after_values[field]
+        if old_value != new_value:
+            changes[field] = {"before": old_value, "after": new_value}
+    return changes
+
+
 def list_project_history(
     project_id: int, *, database_path: Path
 ) -> list[dict[str, object]]:

@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from collections import defaultdict
 from contextlib import closing
@@ -5,7 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.app.project import Project
-from backend.app.project_history import build_creation_changes
+from backend.app.project_history import build_creation_changes, build_update_changes
 
 
 class StoredProject(Project):
@@ -20,33 +21,37 @@ def get_project(project_id: int, *, database_path: Path) -> StoredProject | None
     with closing(sqlite3.connect(database_uri, uri=True)) as connection, connection:
         connection.row_factory = sqlite3.Row
         connection.execute("BEGIN")
-        project = connection.execute(
-            """
-            SELECT id AS project_id, name, project_type, organization,
-                   start_date, end_date, is_ongoing, description,
-                   created_at, updated_at
-            FROM projects
-            WHERE id = ?
-            """,
-            (project_id,),
-        ).fetchone()
-        if project is None:
-            return None
+        return _read_project(connection, project_id)
 
-        contributions = connection.execute(
-            """
-            SELECT contribution FROM project_contributions
-            WHERE project_id = ? ORDER BY position
-            """,
-            (project_id,),
-        ).fetchall()
-        technologies = connection.execute(
-            """
-            SELECT technology FROM project_technologies
-            WHERE project_id = ? ORDER BY position
-            """,
-            (project_id,),
-        ).fetchall()
+
+def _read_project(connection: sqlite3.Connection, project_id: int) -> StoredProject | None:
+    project = connection.execute(
+        """
+        SELECT id AS project_id, name, project_type, organization,
+               start_date, end_date, is_ongoing, description,
+               created_at, updated_at
+        FROM projects
+        WHERE id = ?
+        """,
+        (project_id,),
+    ).fetchone()
+    if project is None:
+        return None
+
+    contributions = connection.execute(
+        """
+        SELECT contribution FROM project_contributions
+        WHERE project_id = ? ORDER BY position
+        """,
+        (project_id,),
+    ).fetchall()
+    technologies = connection.execute(
+        """
+        SELECT technology FROM project_technologies
+        WHERE project_id = ? ORDER BY position
+        """,
+        (project_id,),
+    ).fetchall()
 
     return _build_stored_project(
         project,
@@ -156,28 +161,8 @@ def _insert_project(
             ),
         )
         project_id = cursor.lastrowid
-        contribution_rows = [
-            (project_id, position, contribution)
-            for position, contribution in enumerate(project.contributions, start=1)
-        ]
-        technology_rows = [
-            (project_id, position, technology)
-            for position, technology in enumerate(project.tech_stack, start=1)
-        ]
-        connection.executemany(
-            """
-            INSERT INTO project_contributions (project_id, position, contribution)
-            VALUES (?, ?, ?)
-            """,
-            contribution_rows,
-        )
-        connection.executemany(
-            """
-            INSERT INTO project_technologies (project_id, position, technology)
-            VALUES (?, ?, ?)
-            """,
-            technology_rows,
-        )
+        _insert_contributions(connection, project_id, project.contributions)
+        _insert_technologies(connection, project_id, project.tech_stack)
         connection.execute(
             """
             INSERT INTO project_history (
@@ -189,3 +174,94 @@ def _insert_project(
         )
 
     return project_id
+
+
+def _insert_contributions(
+    connection: sqlite3.Connection, project_id: int, contributions: list[str]
+) -> None:
+    connection.executemany(
+        """
+        INSERT INTO project_contributions (project_id, position, contribution)
+        VALUES (?, ?, ?)
+        """,
+        [(project_id, position, value) for position, value in enumerate(contributions, start=1)],
+    )
+
+
+def _insert_technologies(
+    connection: sqlite3.Connection, project_id: int, technologies: list[str]
+) -> None:
+    connection.executemany(
+        """
+        INSERT INTO project_technologies (project_id, position, technology)
+        VALUES (?, ?, ?)
+        """,
+        [(project_id, position, value) for position, value in enumerate(technologies, start=1)],
+    )
+
+
+def update_manual_project(
+    project_id: int, data: dict[str, object], *, confirmed: bool, database_path: Path
+) -> bool | None:
+    """Return True if saved, False for identical content, or None for a missing ID."""
+    if confirmed is not True:
+        raise ValueError("Project update requires explicit confirmation.")
+
+    project = Project.model_validate(data)
+    database_uri = database_path.resolve().as_uri() + "?mode=rw"
+    with closing(sqlite3.connect(database_uri, uri=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        with connection:
+            # Reserve the write transaction before reading the values used in history.
+            connection.execute("BEGIN IMMEDIATE")
+            before = _read_project(connection, project_id)
+            if before is None:
+                return None
+
+            changes = build_update_changes(before, project)
+            if not changes:
+                return False
+
+            timestamp = datetime.now(UTC).isoformat(timespec="microseconds")
+            connection.execute(
+                """
+                UPDATE projects
+                SET name = ?, project_type = ?, organization = ?, start_date = ?,
+                    end_date = ?, is_ongoing = ?, description = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    project.name,
+                    project.project_type.value,
+                    project.organization,
+                    project.start_date,
+                    project.end_date,
+                    int(project.is_ongoing),
+                    project.description,
+                    timestamp,
+                    project_id,
+                ),
+            )
+            if "contributions" in changes:
+                connection.execute(
+                    "DELETE FROM project_contributions WHERE project_id = ?", (project_id,)
+                )
+                _insert_contributions(connection, project_id, project.contributions)
+            if "tech_stack" in changes:
+                connection.execute(
+                    "DELETE FROM project_technologies WHERE project_id = ?", (project_id,)
+                )
+                _insert_technologies(connection, project_id, project.tech_stack)
+
+            connection.execute(
+                """
+                INSERT INTO project_history (
+                    project_id, operation, source_type, operated_at, changes
+                )
+                VALUES (?, 'update', 'manual', ?, ?)
+                """,
+                (project_id, timestamp, json.dumps(changes, ensure_ascii=False)),
+            )
+
+    return True

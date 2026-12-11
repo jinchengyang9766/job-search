@@ -3,7 +3,7 @@
 A local, single-user personal background management project developed through
 guided implementation. The backend includes Project validation, confirmed manual
 project storage, history lookup, and HTTP endpoints for health, project
-creation, retrieval by ID, and listing.
+creation, retrieval, listing, and updates.
 See [PLAN.md](PLAN.md) for verified progress and
 [CONTRIBUTIONS.md](CONTRIBUTIONS.md) for dated personal contributions.
 
@@ -12,15 +12,17 @@ See [PLAN.md](PLAN.md) for verified progress and
 ```text
 backend/
   app/
-    main.py             FastAPI app with health, creation, and retrieval routes
+    main.py             FastAPI app with health, creation, retrieval, and update routes
     project.py          Project input model and validation
-    project_store.py    Save confirmed projects and retrieve complete projects
-    project_history.py  Encode creation changes and query saved history
+    project_store.py    Create, retrieve, and update stored projects
+    project_history.py  Build field changes and query saved history
     schema.sql          Define the SQLite project and history tables
     paths.py            Project-root and learning-database paths
   tests/
-    test_api.py         Health, project creation, and retrieval API checks
+    test_api.py         HTTP checks for health and project routes
     test_project.py     Project acceptance checks
+    test_project_history.py  Field comparison checks
+    test_project_update.py   SQLite update and rollback checks
   examples/
     demo_project.py     Fictional in-memory model examples
     learn_sqlite.py     Create the practice projects table
@@ -78,6 +80,13 @@ ID returns HTTP 404 with `{"detail":"Project not found."}`.
 `GET /projects` returns HTTP 200 and a JSON array of stored projects in
 ascending project ID order. Each item has the same fields as the single-project
 response. An empty database returns `[]`.
+
+`PUT /projects/{project_id}` uses the same `confirmed` and `project` request
+keys as creation. Send the complete desired project content. The backend
+manages the ID and timestamps. HTTP 200 returns `{"project_id": 1, "changed": true}`
+after a committed update. Identical content returns `"changed": false` and
+preserves the timestamp and history. Unknown project IDs return 404, invalid
+or unconfirmed input returns 422, and a SQLite failure returns 500.
 
 Run the SQLite learning examples with:
 

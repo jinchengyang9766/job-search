@@ -168,3 +168,70 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 500)
         self.assertEqual(response.json(), {"detail": "Unable to save the project."})
         self.assert_database_empty()
+
+    async def test_update_reports_change_and_identical_retry(self) -> None:
+        project = fictional_project_data()
+        created = await self.client.post("/projects", json={"confirmed": True, "project": project})
+        self.assertEqual(created.status_code, 201, created.text)
+        project_id = created.json()["project_id"]
+        url = f"/projects/{project_id}"
+        updated_project = {**project, "description": "Updated through the API."}
+        payload = {"confirmed": True, "project": updated_project}
+
+        response = await self.client.put(url, json=payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json(), {"project_id": project_id, "changed": True})
+        stored = await self.client.get(url)
+        self.assertEqual(stored.status_code, 200)
+        self.assertEqual(stored.json()["description"], updated_project["description"])
+
+        retry = await self.client.put(url, json=payload)
+        self.assertEqual(retry.status_code, 200, retry.text)
+        self.assertEqual(retry.json(), {"project_id": project_id, "changed": False})
+
+    async def test_update_maps_missing_project_and_rejects_invalid_requests(self) -> None:
+        project = fictional_project_data()
+        valid_payload = {"confirmed": True, "project": project}
+        response = await self.client.put("/projects/123", json=valid_payload)
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), {"detail": "Project not found."})
+
+        cases = (
+            ("/projects/123", {"confirmed": False, "project": project}),
+            ("/projects/123", {"confirmed": 1, "project": project}),
+            ("/projects/123", {"confirmed": True, "project": {"description": "Partial input"}}),
+            (f"/projects/{2**63}", valid_payload),
+        )
+        for url, payload in cases:
+            with self.subTest(url=url, payload=payload):
+                response = await self.client.put(url, json=payload)
+                self.assertEqual(response.status_code, 422, response.text)
+        self.assert_database_empty()
+
+    async def test_update_history_failure_returns_error_and_preserves_project(self) -> None:
+        project = fictional_project_data()
+        created = await self.client.post("/projects", json={"confirmed": True, "project": project})
+        self.assertEqual(created.status_code, 201, created.text)
+        url = f"/projects/{created.json()['project_id']}"
+        before = await self.client.get(url)
+        self.assertEqual(before.status_code, 200)
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            connection.executescript(
+                """
+                CREATE TRIGGER fail_update_history BEFORE INSERT ON project_history
+                WHEN NEW.operation = 'update'
+                BEGIN
+                    SELECT RAISE(ABORT, 'forced history failure');
+                END;
+                """
+            )
+
+        response = await self.client.put(
+            url,
+            json={"confirmed": True, "project": {**project, "description": "Failed update."}},
+        )
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json(), {"detail": "Unable to update the project."})
+        after = await self.client.get(url)
+        self.assertEqual(after.status_code, 200)
+        self.assertEqual(after.json(), before.json())

@@ -1,6 +1,6 @@
 # Job Search Agent: Blueprint and Progress
 
-Last updated: 2026-12-08 (America/Toronto)
+Last updated: 2026-12-11 (America/Toronto)
 
 ## Goal and Scope
 
@@ -31,7 +31,7 @@ Summaries are derived after confirmed saves; they are not the complete source of
 
 ## Small Tasks and Acceptance Criteria
 
-Use only these statuses: Not started, In progress, Awaiting verification, Verified. R0, P1, P2, H1, P3, P4, P5, and P6 are Verified. Subsequent implementation tasks are Not started.
+Use only these statuses: Not started, In progress, Awaiting verification, Verified. R0, P1, P2, H1, P3, P4, P5, P6, and P7 are Verified. Subsequent implementation tasks are Not started.
 Dependencies are prerequisites, not permission to execute tasks continuously. Complete one task, verify and update this file, then stop.
 Future tasks may be divided further before implementation; never combine them into broad tasks such as "finish the backend."
 The latest user request supersedes the earlier preference for larger increments: use small guided steps centered on one new concept. Explain the purpose and proposed change before editing, invite the user to participate, and allow time to inspect and run each step before continuing. Handle repetitive supporting work together, without prebuilding later steps or completing P2 in one turn.
@@ -266,4 +266,7 @@ Prerequisite: background storage, manual entry, import review, and summaries hav
 - P4 (2026-12-08) is Verified. POST /projects accepts a Project payload and a strict confirmation boolean. It calls the existing confirmed storage operation and returns HTTP 201 with the generated ID after commit. Rejected input returns 422. SQLite write failures return 500. HTTPX ASGI tests verified the health route, successful save and matching history, rejection with zero rows, and rollback on a forced history-write failure. All 13 tests passed. API tests use temporary SQLite files. HTTPX is pinned in backend/requirements-test.txt. Request-level deduplication remains an I9 task.
 - P5 (2026-12-08) is Verified. GET /projects/{project_id} returns the stored project and timestamps. The read-only database connection uses one transaction to read the parent and ordered child lists from a consistent snapshot. Unknown IDs return HTTP 404. Temporary database API tests verified selection by ID, full field readback, boolean conversion, nullable values, ordered duplicate items, timestamps, and the 404 response. All 15 tests passed.
 - P6 (2026-12-08) is Verified. GET /projects returns stored projects by ascending ID, with each child's list ordered by position. The storage query reads the parent and both child tables in one read-only transaction and groups child rows by project ID. Temporary database API tests verified the empty array, project ordering, child isolation, duplicate list entries, and parity with retrieval by ID. All 17 tests passed. User review is pending.
-- Next step is to review P6 before discussing P7, confirmed project updates and change history.
+- P7 field comparison (2026-12-11) is Verified. `build_update_changes` compares validated project content and returns only changed fields with before/after values. All 12 targeted tests passed, including three in-memory checks for a single changed description, identical content with storage metadata, and an ordered technology list with duplicates. User verification is pending. The update transaction and HTTP route are pending.
+- P7 storage transaction (2026-12-11) is Verified. `update_manual_project` requires explicit confirmation, validates the full project, and reads the current data under `BEGIN IMMEDIATE`. It returns `True` when committed, `False` for identical content, and `None` for a missing ID. An identical submission keeps the timestamp and history. A real update preserves the ID and creation time, saves the content and changed child lists, and appends one manual history event in the same transaction. All 24 tests passed, including four temporary database tests for update and retry, missing ID, confirmation and validation, and forced history-write rollback.
+- P7 update endpoint (2026-12-11) is Verified. PUT /projects/{project_id} accepts explicitly confirmed full project content and calls the existing update transaction. HTTP 200 reports whether content changed. Missing projects return 404, invalid input returns 422, and SQLite failures return 500. All 27 tests passed, including temporary database API checks for save and fresh retrieval, identical retry, rejected requests, and failure recovery. User verification is pending.
+- Next step is to review P7 and discuss how P8 will delete the current project while retaining its history.

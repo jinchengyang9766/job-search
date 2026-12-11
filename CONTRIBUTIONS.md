@@ -225,3 +225,23 @@ The complete background management application, API, frontend, AI import, and at
 - **User participation.** Asked to continue the guided implementation. The listing uses the ordered child tables the user chose in P2.12.
 - **AI implementation.** Added GET /projects, grouped ordered child rows by project ID in the storage layer, and documented the response.
 - **Verification.** The agent ran all 17 tests successfully. Temporary database tests checked the empty array and verified that two stored projects returned in ID order with their own ordered contributions and technologies. User review is pending.
+
+## 2026-12-11
+
+### Guided field comparison for project updates (P7)
+
+- **User participation.** Asked to continue from the P6 checkpoint. This step uses the previously agreed field-level before/after history format.
+- **AI implementation.** Added a comparison function and automated checks using fictional projects in memory.
+- **Verification.** The agent ran 12 targeted tests successfully. The new checks covered a single-field change, equal content with storage metadata, and reordered technology items with duplicates. User verification and the save behavior for an empty diff are pending.
+
+### Guided SQLite update transaction (P7)
+
+- **User participation.** Asked to continue after the field comparison walkthrough.
+- **AI implementation.** Connected the comparison to a confirmed SQLite update. The agent used the previously proposed default of returning a no-change result for identical content, with the timestamp and history preserved.
+- **Verification.** The agent ran all 24 tests successfully. Temporary database tests verified committed content and history, identical retry, missing ID, rejection of unconfirmed or invalid input, and rollback of the project and both child lists when history insertion failed. User verification is pending.
+
+### Confirmed project update endpoint (P7)
+
+- **User participation.** Asked to continue after the SQLite update walkthrough.
+- **AI implementation.** Added PUT /projects/{project_id} using the existing confirmed update operation. Documented the full request and the changed flag.
+- **Verification.** The agent ran all 27 tests successfully. The new tests exercised the FastAPI route with temporary SQLite databases, covering committed updates and readback, identical retries, validation, missing IDs, and a failed history insert. User verification is pending.
