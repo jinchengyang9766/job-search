@@ -6,7 +6,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.app.project import Project
-from backend.app.project_history import build_creation_changes, build_update_changes
+from backend.app.project_history import (
+    build_creation_changes,
+    build_deletion_changes,
+    build_update_changes,
+)
 
 
 class StoredProject(Project):
@@ -262,6 +266,45 @@ def update_manual_project(
                 VALUES (?, 'update', 'manual', ?, ?)
                 """,
                 (project_id, timestamp, json.dumps(changes, ensure_ascii=False)),
+            )
+
+    return True
+
+
+def delete_manual_project(
+    project_id: int, *, confirmed: bool, database_path: Path
+) -> bool:
+    """Return True after deletion commits, or False if the project is absent."""
+    if confirmed is not True:
+        raise ValueError("Project deletion requires explicit confirmation.")
+
+    database_uri = database_path.resolve().as_uri() + "?mode=rw"
+    with closing(sqlite3.connect(database_uri, uri=True)) as connection:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            project = _read_project(connection, project_id)
+            if project is None:
+                return False
+
+            changes_json = build_deletion_changes(project)
+            timestamp = datetime.now(UTC).isoformat(timespec="microseconds")
+            connection.execute(
+                "DELETE FROM project_contributions WHERE project_id = ?", (project_id,)
+            )
+            connection.execute(
+                "DELETE FROM project_technologies WHERE project_id = ?", (project_id,)
+            )
+            connection.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+            connection.execute(
+                """
+                INSERT INTO project_history (
+                    project_id, operation, source_type, operated_at, changes
+                )
+                VALUES (?, 'delete', 'manual', ?, ?)
+                """,
+                (project_id, timestamp, changes_json),
             )
 
     return True

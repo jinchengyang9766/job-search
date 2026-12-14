@@ -1,6 +1,6 @@
 # Job Search Agent: Blueprint and Progress
 
-Last updated: 2026-12-11 (America/Toronto)
+Last updated: 2026-12-14 (America/Toronto)
 
 ## Goal and Scope
 
@@ -31,7 +31,7 @@ Summaries are derived after confirmed saves; they are not the complete source of
 
 ## Small Tasks and Acceptance Criteria
 
-Use only these statuses: Not started, In progress, Awaiting verification, Verified. R0, P1, P2, H1, P3, P4, P5, P6, and P7 are Verified. Subsequent implementation tasks are Not started.
+Use only these statuses: Not started, In progress, Awaiting verification, Verified. R0, P1, P2, H1, P3, P4, P5, P6, P7, P8, U1, and U2 are Verified. Subsequent implementation tasks are Not started.
 Dependencies are prerequisites, not permission to execute tasks continuously. Complete one task, verify and update this file, then stop.
 Future tasks may be divided further before implementation; never combine them into broad tasks such as "finish the backend."
 The latest user request supersedes the earlier preference for larger increments: use small guided steps centered on one new concept. Explain the purpose and proposed change before editing, invite the user to participate, and allow time to inspect and run each step before continuing. Handle repetitive supporting work together, without prebuilding later steps or completing P2 in one turn.
@@ -269,4 +269,8 @@ Prerequisite: background storage, manual entry, import review, and summaries hav
 - P7 field comparison (2026-12-11) is Verified. `build_update_changes` compares validated project content and returns only changed fields with before/after values. All 12 targeted tests passed, including three in-memory checks for a single changed description, identical content with storage metadata, and an ordered technology list with duplicates. User verification is pending. The update transaction and HTTP route are pending.
 - P7 storage transaction (2026-12-11) is Verified. `update_manual_project` requires explicit confirmation, validates the full project, and reads the current data under `BEGIN IMMEDIATE`. It returns `True` when committed, `False` for identical content, and `None` for a missing ID. An identical submission keeps the timestamp and history. A real update preserves the ID and creation time, saves the content and changed child lists, and appends one manual history event in the same transaction. All 24 tests passed, including four temporary database tests for update and retry, missing ID, confirmation and validation, and forced history-write rollback.
 - P7 update endpoint (2026-12-11) is Verified. PUT /projects/{project_id} accepts explicitly confirmed full project content and calls the existing update transaction. HTTP 200 reports whether content changed. Missing projects return 404, invalid input returns 422, and SQLite failures return 500. All 27 tests passed, including temporary database API checks for save and fresh retrieval, identical retry, rejected requests, and failure recovery. User verification is pending.
-- Next step is to review P7 and discuss how P8 will delete the current project while retaining its history.
+- P8 storage transaction (2026-12-14) is Verified. The user chose HTTP 404 for an absent project, including a repeated delete. The storage operation requires explicit confirmation and returns false when the project is absent. It reads the current content, deletes both child lists before the parent, and appends a deletion event with the last stored field values in one transaction. All 30 tests passed. Temporary database tests verified retained creation and update history, the deletion event, another project's isolation, an identical retry, unconfirmed input, and rollback after a forced history-write failure. User verification is pending.
+- P8 delete endpoint (2026-12-14) is Verified. DELETE /projects/{project_id} requires the query parameter confirmed=true. Temporary database API tests verified HTTP 204 with an empty body, removal from detail and list responses, HTTP 404 on retry, and HTTP 422 without valid confirmation. All 32 tests passed. User verification is pending.
+- U1 (2026-12-14) is Verified. Added a React, TypeScript, and Vite frontend with static project-entry and saved-project areas. The frontend build passed with Node.js 24.15.0. Vite returned HTTP 200 on loopback, and headless Edge rendered both areas with the save button disabled. User verification is pending.
+- U2 (2026-12-14) is Verified. The saved-project component loads GET /projects through the Vite development proxy and renders project names, descriptions, and technologies. The build passed. Headless Edge against FastAPI verified empty and populated temporary database states and the request error when FastAPI stopped. User verification is pending.
+- Next step is to review U2 before connecting the entry form to POST /projects in U3.

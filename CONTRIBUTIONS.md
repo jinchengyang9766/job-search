@@ -245,3 +245,29 @@ The complete background management application, API, frontend, AI import, and at
 - **User participation.** Asked to continue after the SQLite update walkthrough.
 - **AI implementation.** Added PUT /projects/{project_id} using the existing confirmed update operation. Documented the full request and the changed flag.
 - **Verification.** The agent ran all 27 tests successfully. The new tests exercised the FastAPI route with temporary SQLite databases, covering committed updates and readback, identical retries, validation, missing IDs, and a failed history insert. User verification is pending.
+
+## 2026-12-14
+
+### Chose missing-project behavior for deletion (P8)
+
+- **User decision.** Chose HTTP 404 when the target project is absent, including after a prior deletion.
+- **AI implementation.** Added the confirmed SQLite deletion transaction and field-level deletion history. The HTTP route is pending.
+- **Verification.** The agent ran all 30 tests successfully. Temporary databases verified preservation of prior history, one deletion history entry across repeated requests to storage, rejection without confirmation, and rollback when the history insert fails. User verification is pending.
+
+### Confirmed project deletion endpoint (P8)
+
+- **User participation.** Asked to continue after the SQLite deletion walkthrough. The route follows the user's earlier choice to return HTTP 404 when the project is absent.
+- **AI implementation.** Added the confirmed DELETE route and documented its query parameter and status codes.
+- **Verification.** The agent ran all 32 tests successfully. Temporary database API tests verified successful deletion, absence from detail and list responses, HTTP 404 on retry, and rejection without valid confirmation. User verification is pending.
+
+### Guided frontend setup (U1)
+
+- **User participation.** Asked to proceed after the project deletion endpoint. This step applies the React, TypeScript, and Vite stack already in the project plan.
+- **AI implementation.** Added the static project-entry and saved-project areas, locked frontend dependencies, and documented local startup.
+- **Verification.** The agent built the frontend and verified both sections in headless Edge against the local Vite server. User verification is pending.
+
+### Guided project list retrieval (U2)
+
+- **User participation.** Asked for a React introduction, then confirmed understanding and asked to continue.
+- **AI implementation.** Connected the saved-project list to FastAPI through the Vite development proxy and added loading, empty, and error feedback.
+- **Verification.** The agent built the frontend and verified the empty, populated, and unavailable-backend scenarios in headless Edge using temporary SQLite data. User verification is pending.

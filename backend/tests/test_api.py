@@ -235,3 +235,35 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
         after = await self.client.get(url)
         self.assertEqual(after.status_code, 200)
         self.assertEqual(after.json(), before.json())
+
+    async def test_delete_returns_no_content_then_not_found(self) -> None:
+        created = await self.client.post(
+            "/projects", json={"confirmed": True, "project": fictional_project_data()}
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        url = f"/projects/{created.json()['project_id']}"
+
+        response = await self.client.delete(url, params={"confirmed": "true"})
+        self.assertEqual(response.status_code, 204, response.text)
+        self.assertEqual(response.content, b"")
+        self.assertEqual((await self.client.get(url)).status_code, 404)
+        listing = await self.client.get("/projects")
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(listing.json(), [])
+
+        retry = await self.client.delete(url, params={"confirmed": "true"})
+        self.assertEqual(retry.status_code, 404)
+        self.assertEqual(retry.json(), {"detail": "Project not found."})
+
+    async def test_delete_rejects_requests_without_explicit_confirmation(self) -> None:
+        created = await self.client.post(
+            "/projects", json={"confirmed": True, "project": fictional_project_data()}
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        url = f"/projects/{created.json()['project_id']}"
+
+        for params in ({}, {"confirmed": "false"}, {"confirmed": "1"}):
+            with self.subTest(params=params):
+                response = await self.client.delete(url, params=params)
+                self.assertEqual(response.status_code, 422, response.text)
+        self.assertEqual((await self.client.get(url)).status_code, 200)

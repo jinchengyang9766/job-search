@@ -32,6 +32,16 @@ def build_update_changes(
     return changes
 
 
+def build_deletion_changes(project: Project) -> str:
+    """Encode the project's final content for its deletion event."""
+    values = project.model_dump(mode="json", include=set(Project.model_fields))
+    changes = {
+        field: {"before": value, "after": None}
+        for field, value in values.items()
+    }
+    return json.dumps(changes, ensure_ascii=False)
+
+
 def list_project_history(
     project_id: int, *, database_path: Path
 ) -> list[dict[str, object]]:
