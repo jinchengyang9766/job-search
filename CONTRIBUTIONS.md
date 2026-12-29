@@ -271,3 +271,29 @@ The complete background management application, API, frontend, AI import, and at
 - **User participation.** Asked for a React introduction, then confirmed understanding and asked to continue.
 - **AI implementation.** Connected the saved-project list to FastAPI through the Vite development proxy and added loading, empty, and error feedback.
 - **Verification.** The agent built the frontend and verified the empty, populated, and unavailable-backend scenarios in headless Edge using temporary SQLite data. User verification is pending.
+
+## 2026-12-28
+
+### Guided React form inputs (U3)
+
+- **User participation.** Asked to continue after reviewing the React list and local startup steps.
+- **AI implementation.** Added controlled name and description fields to ProjectForm with independent whitespace warnings.
+- **Verification.** The agent built the frontend and verified input changes and warning behavior in Edge. User verification and form submission are pending.
+
+### Project type and organization fields (U3)
+
+- **User participation.** Asked to continue the guided form work using the five previously selected project categories.
+- **AI implementation.** Added the type selector and derived the organization requirement from the selected type.
+- **Verification.** The agent built the frontend and verified all five types, whitespace handling, and preservation of entered text in Edge. User review is pending.
+
+### Project month fields and ongoing status (U3)
+
+- **User participation.** Asked to continue the guided React form work.
+- **AI implementation.** Added month inputs and a checkbox controlling end-month visibility and validation.
+- **Verification.** The agent built the frontend and checked required months, ordering, same-month and cross-year completion, and draft retention in Edge. User review is pending.
+
+### Ordered contribution and technology inputs (U3)
+
+- **User participation.** Asked to continue the form walkthrough. This step reflects the earlier decision to preserve ordered entries in both lists.
+- **AI implementation.** Added a reusable React component for adding, editing, and removing list entries.
+- **Verification.** The agent built the frontend and verified both lists in Edge, including duplicate values, whitespace validation, and removal of the middle row. User review and submission are pending.
