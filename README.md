@@ -56,8 +56,9 @@ npm.cmd --prefix frontend run dev
 Open the local URL printed by Vite. Start FastAPI on port 8000 in a separate
 terminal using the command below. Vite forwards the browser's
 `GET /api/projects` request to FastAPI's `GET /projects`. The saved-project
-area shows the stored projects, an empty message, or a request error. Saving
-from the entry area is added in a later step. Press Ctrl+C in either terminal
+area shows the stored projects, an empty message, or a request error. Review
+the draft, click Save project, and confirm to write to the local database.
+After a successful save the form resets and the list reloads. Press Ctrl+C in either terminal
 to stop that server. Run `npm.cmd --prefix frontend run build` from the root to
 check TypeScript and build the static files.
 

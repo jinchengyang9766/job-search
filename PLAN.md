@@ -1,6 +1,6 @@
 # Job Search Agent: Blueprint and Progress
 
-Last updated: 2026-12-28 (America/Toronto)
+Last updated: 2027-01-01 (America/Toronto)
 
 ## Goal and Scope
 
@@ -31,7 +31,7 @@ Summaries are derived after confirmed saves; they are not the complete source of
 
 ## Small Tasks and Acceptance Criteria
 
-Use only these statuses: Not started, In progress, Awaiting verification, Verified. R0, P1, P2, H1, P3, P4, P5, P6, P7, P8, U1, and U2 are Verified. U3 is In progress. Subsequent implementation tasks are Not started.
+Use only these statuses: Not started, In progress, Awaiting verification, Verified. R0, P1, P2, H1, P3, P4, P5, P6, P7, P8, U1, U2, and U3 are Verified. Subsequent implementation tasks are Not started.
 Dependencies are prerequisites, not permission to execute tasks continuously. Complete one task, verify and update this file, then stop.
 Future tasks may be divided further before implementation; never combine them into broad tasks such as "finish the backend."
 The latest user request supersedes the earlier preference for larger increments: use small guided steps centered on one new concept. Explain the purpose and proposed change before editing, invite the user to participate, and allow time to inspect and run each step before continuing. Handle repetitive supporting work together, without prebuilding later steps or completing P2 in one turn.
@@ -277,4 +277,6 @@ Prerequisite: background storage, manual entry, import review, and summaries hav
 - U3 project type and organization (2026-12-28) are Verified. The form defaults to personal and requires nonblank affiliation for the other four types. The build passed. An isolated Edge check verified all five options, whitespace feedback, and preservation of text across type changes. User review is pending.
 - U3 project dates (2026-12-28) are Verified. The form defaults to ongoing and keeps the hidden end month as a local draft. The build and isolated Edge checks passed for required months, same-month completion, reversed dates, cross-year dates, and toggling. User review is pending. Submission must send a null end date for ongoing projects.
 - U3 list inputs (2026-12-28) are Verified. Two ListField instances manage ordered contribution and technology rows independently. The build and isolated Edge checks passed for adding, editing, removing middle rows, preserving duplicates and input identity, rejecting whitespace, and retaining one required row per list. User review is pending.
-- Next step is to prepare the complete project payload from the form before confirmed submission.
+- U3 draft preview (2026-12-29) is Verified. ProjectForm owns both lists and previews nine fields with confirmed=false. The frontend build passed. Two fictional drafts captured from an isolated Edge page passed ConfirmedProjectRequest validation for ended and ongoing projects, including null organization, list order and duplicates. User review is pending.
+- U3 confirmed submission (2027-01-01) is Verified. The frontend build and 32 backend tests passed. Edge with simulated confirmation choices and a temporary FastAPI database verified invalid input, cancellation, a confirmed POST, fresh list retrieval, form reset, and persistence after reload. Two immediate clicks initially produced duplicate writes. A synchronous in-flight guard fixed this case, and the rerun produced one project and one creation event. Request-level deduplication remains I9 work. User review is pending.
+- Next step is to review U3 before starting U4 project editing.

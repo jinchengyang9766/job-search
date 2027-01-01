@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
 
@@ -71,15 +71,17 @@ function SavedProjects() {
   )
 }
 
+type ListItem = { id: string; value: string }
+
 type ListFieldProps = {
+  items: ListItem[]
+  setItems: (items: ListItem[]) => void
   name: string
   label: string
   itemLabel: string
 }
 
-function ListField({ name, label, itemLabel }: ListFieldProps) {
-  const [items, setItems] = useState([{ id: 'first', value: '' }])
-
+function ListField({ name, label, itemLabel, items, setItems }: ListFieldProps) {
   function addItem() {
     const newItem = { id: crypto.randomUUID(), value: '' }
     setItems([...items, newItem])
@@ -129,7 +131,11 @@ function ListField({ name, label, itemLabel }: ListFieldProps) {
   )
 }
 
-function ProjectForm() {
+function ProjectForm({ onSaved, justSaved }: { onSaved: () => void; justSaved: boolean }) {
+  const [showSuccess, setShowSuccess] = useState(justSaved)
+  const [saving, setSaving] = useState(false)
+  const submitting = useRef(false)
+  const [error, setError] = useState('')
   const [name, setName] = useState('')
   const [projectType, setProjectType] = useState('personal')
   const [organization, setOrganization] = useState('')
@@ -137,20 +143,75 @@ function ProjectForm() {
   const [endDate, setEndDate] = useState('')
   const [isOngoing, setIsOngoing] = useState(true)
   const [description, setDescription] = useState('')
+  const [contributions, setContributions] = useState([{ id: 'first', value: '' }])
+  const [technologies, setTechnologies] = useState([{ id: 'first', value: '' }])
   const reversedDates = !isOngoing && endDate !== '' && endDate < startDate
   const organizationRequired = projectType !== 'personal'
   const missingOrganization = organizationRequired && organization.trim() === ''
   const blankName = name.length > 0 && name.trim() === ''
   const blankDescription = description.length > 0 && description.trim() === ''
 
+  const project = {
+    name,
+    project_type: projectType,
+    organization: organization === '' ? null : organization,
+    start_date: startDate,
+    end_date: isOngoing ? null : endDate,
+    is_ongoing: isOngoing,
+    description,
+    contributions: contributions.map((item) => item.value),
+    tech_stack: technologies.map((item) => item.value),
+  }
+
+  async function saveProject(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submitting.current || blankName || blankDescription || missingOrganization || reversedDates) {
+      return
+    }
+    if (!window.confirm(`Save “${name}” to your projects?`)) return
+
+    submitting.current = true
+    setSaving(true)
+    setError('')
+    try {
+      const response = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirmed: true, project }),
+      })
+      if (response.status === 201) {
+        onSaved()
+        return
+      }
+      if (response.status === 422) {
+        const { detail } = await response.json()
+        setError(Array.isArray(detail)
+          ? detail.map((issue) => `${issue.loc.slice(2).join('.') || 'Project'}: ${issue.msg}`).join(' ')
+          : String(detail))
+      } else {
+        setError('Could not save the project. Check the backend and try again.')
+      }
+    } catch {
+      setError('Save status unknown. Check the project list before submitting again.')
+    } finally {
+      submitting.current = false
+      setSaving(false)
+    }
+  }
+
   return (
-    <section className="panel" aria-labelledby="new-project">
+    <form className="panel" aria-labelledby="new-project" onSubmit={saveProject}>
       <h2 id="new-project">New project</h2>
-      <div className="fields">
+      {showSuccess && <p role="status">Project saved.</p>}
+      <fieldset className="fields" disabled={saving} onChange={() => {
+        setShowSuccess(false)
+        setError('')
+      }}>
         <label>
           Project name
           <input
             type="text"
+            required
             value={name}
             onChange={(event) => setName(event.target.value)}
             aria-invalid={blankName}
@@ -225,6 +286,7 @@ function ProjectForm() {
           Description
           <textarea
             rows={4}
+            required
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             aria-invalid={blankDescription}
@@ -234,24 +296,45 @@ function ProjectForm() {
         {blankDescription && (
           <p id="description-error" role="alert">The description cannot contain only whitespace.</p>
         )}
-        <ListField name="contributions" label="Contributions" itemLabel="contribution" />
-        <ListField name="tech_stack" label="Tech stack" itemLabel="technology" />
-      </div>
+        <ListField
+          name="contributions"
+          label="Contributions"
+          itemLabel="contribution"
+          items={contributions}
+          setItems={setContributions}
+        />
+        <ListField
+          name="tech_stack"
+          label="Tech stack"
+          itemLabel="technology"
+          items={technologies}
+          setItems={setTechnologies}
+        />
+        <details className="draft-preview">
+          <summary>Preview draft JSON</summary>
+          <pre>{JSON.stringify({ confirmed: false, project }, null, 2)}</pre>
+        </details>
+      </fieldset>
       <div className="actions">
-        <button type="button" disabled>Save project</button>
-        <p>Saving is unavailable in this preview.</p>
+        <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save project'}</button>
+        {error && <p role="alert">{error}</p>}
       </div>
-    </section>
+    </form>
   )
 }
 
 function App() {
+  const [saveCount, setSaveCount] = useState(0)
   return (
     <main>
       <h1>Projects</h1>
       <div className="workspace">
-        <ProjectForm />
-        <SavedProjects />
+        <ProjectForm
+          key={`form-${saveCount}`}
+          justSaved={saveCount > 0}
+          onSaved={() => setSaveCount((count) => count + 1)}
+        />
+        <SavedProjects key={`list-${saveCount}`} />
       </div>
     </main>
   )

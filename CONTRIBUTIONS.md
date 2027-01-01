@@ -297,3 +297,19 @@ The complete background management application, API, frontend, AI import, and at
 - **User participation.** Asked to continue the form walkthrough. This step reflects the earlier decision to preserve ordered entries in both lists.
 - **AI implementation.** Added a reusable React component for adding, editing, and removing list entries.
 - **Verification.** The agent built the frontend and verified both lists in Edge, including duplicate values, whitespace validation, and removal of the middle row. User review and submission are pending.
+
+## 2026-12-29
+
+### Guided project request preview (U3)
+
+- **User participation.** Asked to continue after the dynamic list exercise.
+- **AI implementation.** Lifted both lists into ProjectForm and added a live JSON draft preview.
+- **Verification.** The agent built the frontend and validated two fictional browser drafts with the backend request model. User review and confirmed persistence are pending.
+
+## 2027-01-01
+
+### Confirmed form submission and list refresh (U3)
+
+- **User participation.** Asked to continue after the JSON draft walkthrough.
+- **AI implementation.** Connected the form to POST /projects, added explicit confirmation and feedback, and refreshed the list after a successful save.
+- **Verification.** The agent ran 32 backend tests and built the frontend. An Edge test with simulated dialog choices exposed duplicate submissions on rapid clicks. After the fix, a fresh temporary SQLite database contained one project and one creation event, and the project remained visible after reload. User verification is pending.
